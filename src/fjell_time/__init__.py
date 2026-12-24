@@ -1,5 +1,6 @@
 """Bitemporal queries over complete snapshots in a trusted, scoped history."""
 
+import heapq
 import re
 from copy import deepcopy
 from datetime import datetime
@@ -62,6 +63,15 @@ def _overlap(a: Record, b: Record) -> bool:
     )
 
 
+def _finish(groups: dict[str, list[Record]]) -> None:
+    # These are temporary indexes. Never reorder the source log.
+    for group in groups.values():
+        group.sort(key=lambda c: c["effective"])
+        for i in range(1, len(group)):
+            _check(not _overlap(group[i - 1], group[i]), "AMBIGUOUS")
+    groups.clear()
+
+
 def history(d: Record, scope: str, raw: Any) -> Record:
     """Build an append-only history. Effective bounds are half open."""
     schema = domain(d)
@@ -74,12 +84,12 @@ def history(d: Record, scope: str, raw: Any) -> Record:
         e = _event(schema, value)
         _check(last <= e["recorded"], "ORDER")
         if last != e["recorded"]:
-            at_time.clear()
+            _finish(at_time)
         group = at_time.setdefault(identity(e["record"]["key"]), [])
-        _check(not any(_overlap(prev, e) for prev in group), "AMBIGUOUS")
         group.append(e)
         changes.append(e)
         last = e["recorded"]
+    _finish(at_time)
     return {
         "format": "fjell.history/1",
         "scope": scope,
@@ -176,8 +186,15 @@ def timeline(
     )
     out: list[Record] = []
     last = None
+    # Sweep effective boundaries. Later observations have higher precedence.
+    upcoming = sorted(range(len(rows)), key=lambda i: rows[i]["effective"], reverse=True)
+    active: list[int] = []
     for left, right in zip(points[:-1], points[1:], strict=True):
-        c = _winner(rows, left)
+        while upcoming and rows[upcoming[-1]]["effective"] <= left:
+            heapq.heappush(active, -upcoming.pop())
+        while active and not _visible(rows[-active[0]], left):
+            heapq.heappop(active)
+        c = rows[-active[0]] if active else None
         if out and c is last:
             out[-1]["until"] = right
             continue

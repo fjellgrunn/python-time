@@ -88,3 +88,35 @@ def test_finite_correction():
 def test_midnight_spelling_in_event(field):
     with pytest.raises(TimeError, match="CLOCK"):
         history(d, scope, [events[0] | {field: "2026-11-02T24:00:00.000Z"}])
+
+
+def test_bounded_corrections_and_reversed_intervals():
+    def stamp(n):
+        return f"2027-01-{n:02d}T00:00:00.000Z"
+
+    def fact(first, end, known, amount):
+        return {
+            "record": events[2]["record"] | {"amountMinor": amount},
+            "effective": stamp(first),
+            "until": stamp(end) if end else None,
+            "recorded": stamp(known),
+        }
+
+    records = [
+        fact(8, None, 1, 80),
+        fact(2, 8, 1, 20.0),
+        fact(3, 9, 2, 30),
+        fact(5, 6, 3, 50),
+        fact(1, 12, 11, 110),
+    ]
+    log = history(d, scope, records)
+    assert type(log["events"][1]["record"]["amountMinor"]) is int
+    cuts = timeline(d, log, scope, k, stamp(1), stamp(11), stamp(10))
+    assert [
+        (c["from"][8:10], c["record"]["amountMinor"] if c["record"] else None) for c in cuts
+    ] == [("01", None), ("02", 20), ("03", 30), ("05", 50), ("06", 30), ("09", 80)]
+    for c in cuts:
+        assert as_of(d, log, scope, k, c["from"], stamp(10)) == c["record"]
+    assert len(timeline(d, log, scope, k, stamp(2), stamp(10), stamp(11))) == 1
+    with pytest.raises(TimeError, match="AMBIGUOUS"):
+        history(d, scope, [*records[:2], fact(7, 10, 1, 70)])
