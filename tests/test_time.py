@@ -82,3 +82,9 @@ def test_finite_correction():
         events[2] | {"effective": events[5]["effective"]},
     ]
     assert len(history(d, scope, adjacent)["events"]) == 2
+
+
+@pytest.mark.parametrize("field", ["effective", "until", "recorded"])
+def test_midnight_spelling_in_event(field):
+    with pytest.raises(TimeError, match="CLOCK"):
+        history(d, scope, [events[0] | {field: "2026-11-02T24:00:00.000Z"}])
