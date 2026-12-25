@@ -1,4 +1,10 @@
+[![Fjell Time · Python. Ask what was known on a given date.](https://raw.githubusercontent.com/fjellgrunn/.github/852d51c72c2be6148576036a765d66b113c54f45/art/python-time.jpg)](https://getfjell.com/time.html?language=python)
+
+[Field guide](https://getfjell.com/time.html?language=python) · [Diagram](https://getfjell.com/diagrams.html?language=python#flow-time) · [Connections](https://getfjell.com/architecture.html?language=python#part-time) · [Playbook](https://github.com/fjellgrunn/python-time/blob/483c52fea30b11ca0080333fd0f1841737fb1588/docs/playbooks.md) · [For agents](https://getfjell.com/agents.html)
+
 # Fjell Time · Python
+
+> Reproduce a historical answer. Keep the statement date fixed and advance the knowledge date across a correction.
 
 Ask when a statement was true and when the application knew it. Keep
 the original observation available after a late correction or scheduled
